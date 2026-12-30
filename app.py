@@ -121,7 +121,8 @@ st.set_page_config(page_title="KrishiCold AI", page_icon="❄️", layout="wide"
 st.markdown("<style>.stApp{background:linear-gradient(160deg,#06211f,#2b2a14);color:#e8f6f1}"
             "[data-testid='stSidebar']{background:#0c2623}"
             "h1,h2,h3,label,p{color:#e8f6f1!important}"
-            "button p,button{color:#06211f!important}</style>", unsafe_allow_html=True)
+                       ".stButton button{background:#e63946!important;border:none}"
+            ".stButton button p{color:#ffffff!important}</style>", unsafe_allow_html=True)
 st.title("❄️ KrishiCold AI")
 st.write("Solar-aware predictive cooling for vegetable cold storage. All results are simulated.")
 
