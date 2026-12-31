@@ -67,20 +67,22 @@ def make_data(p, n, seed):
     return np.array(X), np.array(y)
 
 
-def predictive(p, w, r, t, i, last):
+def predictive(p, w, r, t, i, last, weather):
     """Search 6 hours ahead with the learned model, return compressor ON/OFF."""
     w0, w1, w2, w3, w4 = w
+    lo, hi, cool, elec = p["lo"] + 0.1, p["hi"] - 0.1, p["cool"], p["elec"]
+    k_veg = 100 * DT / (p["mass"] * 3900)
     beam = [(0.0, r, t, last, 0)]          # cost, room, veg, on, first action
     for h in range(HORIZON):
-        a, s, d = ambient(p, i + h), solar(p, i + h), door(p, i + h)
+        a, s, d = weather[(i + h) % DAY]
         best = {}
         for cost, br, bt, bon, first in beam:
             for on in (0, 1):
-                nr = br + w0 + w1 * (a - br) / 10 + w2 * (bt - br) + w3 * on * p["cool"] + w4 * d
-                nt = bt - 100 * (bt - br) * DT / (p["mass"] * 3900)
-                e = on * p["elec"]
-                viol = max(0, p["lo"] + 0.1 - nr) + max(0, nr - p["hi"] + 0.1)
-                c = cost + max(0, e - s) / 6 + 0.01 * e / 6 + viol * 20 + (0.015 if on != bon else 0)
+                nr = br + w0 + w1 * (a - br) / 10 + w2 * (bt - br) + w3 * on * cool + w4 * d
+                nt = bt - (bt - br) * k_veg
+                e = on * elec
+                viol = lo - nr if nr < lo else (nr - hi if nr > hi else 0)
+                c = cost + (e - s if e > s else 0) / 6 + 0.01 * e / 6 + viol * 20 + (0.015 if on != bon else 0)
                 key = (on, round(nr * 20))
                 if key not in best or c < best[key][0]:
                     best[key] = (c, nr, nt, on, first if h else on)
@@ -89,15 +91,17 @@ def predictive(p, w, r, t, i, last):
     return min(beam, key=lambda b: b[0] + 0.25 * (b[1] - mid) + 0.15 * (b[2] - mid) * p["mass"] / 500)[4]
 
 
+@st.cache_data(show_spinner=False, max_entries=20)
 def simulate(p, kind, w, days):
     r, t, on = p["r0"], p["t0"], 0
     room, veg, state = [], [], []
+    weather = [(ambient(p, k), solar(p, k), door(p, k)) for k in range(DAY)]
     grid = total = used = 0.0
     outside = switches = 0
     for i in range(DAY * days):
         prev = on
         if kind == "ai":
-            on = predictive(p, w, r, t, i, on)
+            on = predictive(p, w, r, t, i, on, weather)
         else:
             precool = kind == "timer" and 9 <= (i % DAY) / 6 < 15
             high = p["lo"] + 0.9 if precool else p["hi"] - 0.3
