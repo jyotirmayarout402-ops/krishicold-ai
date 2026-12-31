@@ -1,5 +1,6 @@
 import math
 import base64
+import os
 import altair as alt
 import numpy as np
 import pandas as pd
@@ -244,9 +245,13 @@ def overview():
         notes.append("🟢 Room stayed in the safe range")
     notes.append(f"🟡 Compressor switched {res['Compressor switches']} times (thermostat: {th['Compressor switches']})")
     left.markdown('<div class="tile"><b>Alerts</b>' + "".join(f'<div class="alert">{n}</div>' for n in notes) + "</div>", unsafe_allow_html=True)
-    img = base64.b64encode(ROOM.encode()).decode()
+    if os.path.exists("coldroom.jpg"):
+        with open("coldroom.jpg", "rb") as f:
+            src = "data:image/jpeg;base64," + base64.b64encode(f.read()).decode()
+    else:
+        src = "data:image/svg+xml;base64," + base64.b64encode(ROOM.encode()).decode()
     mid.markdown(f'''<div class="tile"><b>Cold room summary</b>
-<img src="data:image/svg+xml;base64,{img}" style="width:100%">
+<img src="{src}" style="width:100%;border-radius:12px"><small>Illustration (AI-generated)</small>
 <h3>{crop}</h3><div class="two"><div>Safe range<b>{p["lo"]:g}–{p["hi"]:g}°C</b></div><div>Solar panel<b>{p["pv"]:g} kW</b></div></div></div>''', unsafe_allow_html=True)
     use = np.array(state[:DAY]) * p["elec"]
     sun = np.minimum(use, [solar(p, i) for i in range(DAY)])
