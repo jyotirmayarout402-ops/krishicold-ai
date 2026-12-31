@@ -179,6 +179,13 @@ if p["hi"] - p["lo"] < 1.5 or p["tmin"] > p["tmax"]:
 
 if not clicked:
     st.info("👈 Set the inputs and press Run simulation.")
+    if os.path.exists("hero.jpg"):
+        with open("hero.jpg", "rb") as f:
+            pic = base64.b64encode(f.read()).decode()
+        fade = "linear-gradient(to bottom,transparent,#000 22%)"
+        st.markdown(f'<img src="data:image/jpeg;base64,{pic}" style="width:100%;border-radius:0 0 18px 18px;'
+                    f'-webkit-mask-image:{fade};mask-image:{fade}"><br><small>Illustration (AI-generated)</small>',
+                    unsafe_allow_html=True)
     st.stop()
 
 with st.spinner("Training the model and simulating..."):
