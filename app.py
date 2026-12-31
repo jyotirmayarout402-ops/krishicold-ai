@@ -318,9 +318,26 @@ t0, t1, t2, t3, t4 = st.tabs(["🏠 Overview", "⚡ Energy", "🌡️ Temperatur
 with t0:
     overview()
 with t1:
-    for col, key in zip(st.columns(2), ["Grid energy (kWh)", "Solar used (kWh)"]):
+    energy_cols = st.columns(2)
+    for col, key, pick, badge, note in [
+            (energy_cols[0], "Grid energy (kWh)", min, "Lowest grid use", "Lower is better"),
+            (energy_cols[1], "Solar used (kWh)", max, "Max solar use", "Higher is better")]:
+        vals = {n: r[0][key] for n, r in results.items()}
+        best = pick(vals.values())
+        df = pd.DataFrame({"Controller": NAMES, "kWh": [vals[n] for n in NAMES],
+                           "Text": [f"{vals[n]:g} kWh" for n in NAMES],
+                           "Badge": [badge if vals[n] == best else "" for n in NAMES]})
+        base = alt.Chart(df).encode(x=alt.X("Controller:N", title=None, sort=NAMES, axis=alt.Axis(labelAngle=0)),
+                                    y=alt.Y("kWh:Q", scale=alt.Scale(domain=[0, max(max(vals.values()), 0.1) * 1.3])))
+        color = alt.Color("Controller:N", scale=COLORS, legend=None)
+        glow = base.mark_bar(size=92, opacity=0.18, cornerRadius=14).encode(color=color)
+        bars = base.mark_bar(size=80, cornerRadiusTopLeft=10, cornerRadiusTopRight=10).encode(
+            color=color, tooltip=["Controller", "kWh"])
+        text = base.mark_text(dy=-12, fontSize=16, fontWeight="bold", color="#eefaf6").encode(text="Text:N")
+        tag = base.mark_text(dy=-34, fontSize=13, color="#9ff5d4").encode(text="Badge:N")
         col.subheader(key)
-        col.altair_chart(bar_chart([key]), width="stretch")
+        col.caption(note)
+        col.altair_chart((glow + bars + text + tag).properties(height=360), width="stretch")
 with t2:
     st.caption("Green band = safe range, yellow = solar hours (6–18). Scroll to zoom, drag to move.")
     st.subheader("Room temperature")
