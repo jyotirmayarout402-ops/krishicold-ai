@@ -1,4 +1,5 @@
 import math
+import altair as alt
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -117,69 +118,119 @@ def simulate(p, kind, w, days):
 
 
 # ---------------- Dashboard ----------------
+NAMES = ["AI (predictive)", "Thermostat", "Solar timer"]
+COLORS = alt.Scale(domain=NAMES, range=["#2ee6a8", "#ff7a7a", "#ffc94d"])
+
 st.set_page_config(page_title="KrishiCold AI", page_icon="❄️", layout="wide")
-st.markdown("<style>.stApp{background:linear-gradient(160deg,#06211f,#2b2a14);color:#e8f6f1}"
-            "[data-testid='stSidebar']{background:#0c2623}"
-            "h1,h2,h3,label,p{color:#e8f6f1!important}"
-                       ".stButton button{background:#e63946!important;border:none}"
-            ".stButton button p{color:#ffffff!important}</style>", unsafe_allow_html=True)
-st.title("❄️ KrishiCold AI")
-st.write("Solar-aware predictive cooling for vegetable cold storage. All results are simulated.")
+st.markdown("""<style>
+.stApp{background:radial-gradient(circle at 90% 0%,#3d3a12 0,transparent 35%),linear-gradient(160deg,#061f24,#0b2b22);color:#eefaf6}
+header[data-testid="stHeader"]{background:transparent}
+[data-testid="stSidebar"]{background:#0a2527}
+h1,h2,h3,label,p{color:#eefaf6!important}
+.hero{padding:22px 26px;border-radius:18px;background:linear-gradient(110deg,#0f5c52,#1c7c54 60%,#b58a1b);margin-bottom:18px}
+.hero h1{margin:0;padding:0;font-size:2.4rem}
+.hero p{margin:4px 0 0}
+[data-testid="stMetric"]{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:14px 16px}
+[data-testid="stMetricValue"]{color:#2ee6a8}
+.stButton button{background:#e63946!important;border:none;width:100%}
+.stButton button p{color:#fff!important;font-weight:700}
+</style><div class="hero"><h1>❄️ KrishiCold AI</h1><p>Solar-aware smart cooling for vegetable cold storage · simulation</p></div>""",
+            unsafe_allow_html=True)
 
 with st.sidebar:
-    st.header("Inputs")
-    crop = st.selectbox("Vegetable", list(CROPS))
+    st.header("⚙️ Inputs")
+    crop = st.selectbox("🥬 Vegetable", list(CROPS))
     lo0, hi0 = CROPS[crop]
+    days = st.slider("📅 Days to simulate", 1, 30, 1)
     p = {}
-    p["lo"] = st.number_input("Safe minimum temp (°C)", value=lo0, key=f"lo{crop}")
-    p["hi"] = st.number_input("Safe maximum temp (°C)", value=hi0, key=f"hi{crop}")
-    p["mass"] = st.number_input("Vegetable weight (kg)", 50.0, 5000.0, 500.0)
-    p["r0"] = st.number_input("Starting room temp (°C)", value=(lo0 + hi0) / 2, key=f"r{crop}")
-    p["t0"] = st.number_input("Starting vegetable temp (°C)", value=(lo0 + hi0) / 2, key=f"t{crop}")
-    p["tmax"] = st.number_input("Highest outside temp (°C)", value=35.0)
-    p["tmin"] = st.number_input("Lowest outside temp (°C)", value=26.0)
-    p["sky"] = st.slider("Sunshine", 0.0, 1.0, 1.0)
-    p["pv"] = st.number_input("Solar panel size (kW)", 0.0, 20.0, 2.0)
-    p["cool"] = st.number_input("Cooling capacity (kW)", 0.5, 20.0, 2.25)
-    p["elec"] = st.number_input("Compressor power (kW)", 0.1, 10.0, 0.9)
-    p["doors"] = st.number_input("Door openings per day", 0, 60, 6)
-    tariff = st.number_input("Electricity price (₹/kWh)", 0.0, 50.0, 6.0)
-    days = st.slider("Days to simulate", 1, 30, 1)
-    clicked = st.button("Run simulation")
+    with st.expander("🌦️ Weather", expanded=True):
+        p["tmax"] = st.number_input("Highest outside temp (°C)", value=35.0)
+        p["tmin"] = st.number_input("Lowest outside temp (°C)", value=26.0)
+        p["sky"] = st.slider("Sunshine", 0.0, 1.0, 1.0)
+    with st.expander("🧊 Storage"):
+        p["lo"] = st.number_input("Safe minimum temp (°C)", value=lo0, key=f"lo{crop}")
+        p["hi"] = st.number_input("Safe maximum temp (°C)", value=hi0, key=f"hi{crop}")
+        p["mass"] = st.number_input("Vegetable weight (kg)", 50.0, 5000.0, 500.0)
+        p["r0"] = st.number_input("Starting room temp (°C)", value=(lo0 + hi0) / 2, key=f"r{crop}")
+        p["t0"] = st.number_input("Starting vegetable temp (°C)", value=(lo0 + hi0) / 2, key=f"t{crop}")
+        p["doors"] = st.number_input("Door openings per day", 0, 60, 6)
+    with st.expander("⚡ Equipment and price"):
+        p["pv"] = st.number_input("Solar panel size (kW)", 0.0, 20.0, 2.0)
+        p["cool"] = st.number_input("Cooling capacity (kW)", 0.5, 20.0, 2.25)
+        p["elec"] = st.number_input("Compressor power (kW)", 0.1, 10.0, 0.9)
+        tariff = st.number_input("Electricity price (₹/kWh)", 0.0, 50.0, 6.0)
+    clicked = st.button("▶ Run simulation")
 
 if p["hi"] - p["lo"] < 1.5 or p["tmin"] > p["tmax"]:
     st.error("Safe range must be at least 1.5 °C wide, and lowest outside temp below highest.")
     st.stop()
 
 if not clicked:
-    st.info("Set the inputs in the sidebar and press Run simulation.")
+    st.info("👈 Set the inputs and press Run simulation.")
     st.stop()
 
 with st.spinner("Training the model and simulating..."):
     X, y = make_data(p, 3000, 7)
     w = np.linalg.lstsq(X, y, rcond=None)[0]
     Xt, yt = make_data(p, 800, 99)
-    results = {name: simulate(p, kind, w, days) for name, kind in
-               [("AI (predictive)", "ai"), ("Thermostat", "thermo"), ("Solar timer", "timer")]}
+    results = {n: simulate(p, k, w, days) for n, k in zip(NAMES, ["ai", "thermo", "timer"])}
 
-ai, th = results["AI (predictive)"][0], results["Thermostat"][0]
+ai, th = results[NAMES[0]][0], results[NAMES[1]][0]
 diff = th["Grid energy (kWh)"] - ai["Grid energy (kWh)"]
 pct = abs(diff) / th["Grid energy (kWh)"] * 100 if th["Grid energy (kWh)"] else 0
-a, b, c = st.columns(3)
+a, b, c, d = st.columns(4)
 a.metric("AI grid energy", f"{ai['Grid energy (kWh)']} kWh")
 b.metric("Grid vs thermostat", f"{pct:.1f}% {'less' if diff >= 0 else 'more'}")
 c.metric("Monthly " + ("saving" if diff >= 0 else "extra cost"), f"₹{abs(diff) / days * 30 * tariff:.0f}")
+d.metric("AI minutes unsafe", ai["Minutes outside safe range"])
 if ai["Minutes outside safe range"]:
     st.warning("The room left the safe range. Cooling may be too small for these conditions.")
 
-st.table(pd.DataFrame({k: {m: f"{v:g}" for m, v in res[0].items()} for k, res in results.items()}))
+hours = np.arange(DAY * days) / 6
 
-hours = [i / 6 for i in range(DAY * days)]
-for title, idx in [("Room temperature (°C)", 1), ("Vegetable temperature (°C)", 2), ("Compressor ON/OFF", 3)]:
-    st.subheader(title)
-    df = pd.DataFrame({k: res[idx] for k, res in results.items()}, index=pd.Index(hours, name="Hour"))
-    st.line_chart(df)
 
-st.subheader("ML model check")
-st.write(f"Average 10-minute prediction error: **{np.mean(np.abs(Xt @ w - yt)):.3f} °C**. "
-         f"Guessing 'no change': **{np.mean(np.abs(yt)):.3f} °C**. Simulated data only.")
+def temp_chart(idx):
+    df = pd.concat([pd.DataFrame({"Hour": hours, "Temp": r[idx], "Controller": n}) for n, r in results.items()])
+    low, high = min(df.Temp.min(), p["lo"]) - 0.5, max(df.Temp.max(), p["hi"]) + 0.5
+    scale = alt.Scale(domain=[float(low), float(high)], zero=False)
+    band = alt.Chart(pd.DataFrame({"a": [p["lo"]], "b": [p["hi"]]})).mark_rect(
+        color="#2ee6a8", opacity=0.12).encode(y=alt.Y("a:Q", scale=scale, title="°C"), y2="b:Q")
+    line = alt.Chart(df).mark_line(strokeWidth=2.5).encode(
+        x="Hour:Q", y=alt.Y("Temp:Q", scale=scale), color=alt.Color("Controller:N", scale=COLORS),
+        tooltip=["Controller", alt.Tooltip("Hour:Q", format=".1f"), alt.Tooltip("Temp:Q", format=".2f")])
+    return (band + line).properties(height=330).interactive()
+
+
+def bar_chart(keys):
+    df = pd.DataFrame([{"Controller": n, "Type": k, "kWh": r[0][k]} for n, r in results.items() for k in keys])
+    return alt.Chart(df).mark_bar(cornerRadiusTopLeft=5, cornerRadiusTopRight=5).encode(
+        x=alt.X("Controller:N", title=None, sort=NAMES, axis=alt.Axis(labelAngle=0)), y="kWh:Q",
+        color=alt.Color("Controller:N", scale=COLORS, legend=None), tooltip=["Controller", "kWh"]).properties(height=280)
+
+
+t1, t2, t3, t4 = st.tabs(["⚡ Energy", "🌡️ Temperature", "🔁 Compressor", "🤖 ML model and data"])
+with t1:
+    for col, key in zip(st.columns(2), ["Grid energy (kWh)", "Solar used (kWh)"]):
+        col.subheader(key)
+        col.altair_chart(bar_chart([key]), width="stretch")
+with t2:
+    st.caption("Green band = safe range. Scroll to zoom, drag to move.")
+    st.subheader("Room temperature")
+    st.altair_chart(temp_chart(1), width="stretch")
+    st.subheader("Vegetable temperature")
+    st.altair_chart(temp_chart(2), width="stretch")
+with t3:
+    st.subheader("When the compressor was ON (day 1)")
+    on = pd.DataFrame([{"Controller": n, "Start": i / 6, "End": (i + 1) / 6}
+                       for n, r in results.items() for i, v in enumerate(r[3][:DAY]) if v])
+    st.altair_chart(alt.Chart(on).mark_bar(height=34).encode(
+        x=alt.X("Start:Q", title="Hour", scale=alt.Scale(domain=[0, 24])), x2="End:Q",
+        y=alt.Y("Controller:N", title=None, sort=NAMES),
+        color=alt.Color("Controller:N", scale=COLORS, legend=None)).properties(height=220),
+        width="stretch")
+with t4:
+    m1, m2 = st.columns(2)
+    m1.metric("ML prediction error (10 min)", f"{np.mean(np.abs(Xt @ w - yt)):.3f} °C")
+    m2.metric("'No change' guess error", f"{np.mean(np.abs(yt)):.3f} °C")
+    st.table(pd.DataFrame({k: {m: f"{v:g}" for m, v in r[0].items()} for k, r in results.items()}))
+    st.caption("All results are simulated, not measured in a real cold room.")
