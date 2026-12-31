@@ -182,10 +182,12 @@ if not clicked:
     if os.path.exists("hero.jpg"):
         with open("hero.jpg", "rb") as f:
             pic = base64.b64encode(f.read()).decode()
-        fade = "linear-gradient(to bottom,transparent,#000 22%)"
-        st.markdown(f'<img src="data:image/jpeg;base64,{pic}" style="width:100%;border-radius:0 0 18px 18px;'
-                    f'-webkit-mask-image:{fade};mask-image:{fade}"><br><small>Illustration (AI-generated)</small>',
-                    unsafe_allow_html=True)
+        st.markdown(f'''<style>
+[data-testid="stMain"]{{
+background-image:linear-gradient(to bottom,#09251f 0%,rgba(9,37,31,0) 40%),url("data:image/jpeg;base64,{pic}");
+background-repeat:no-repeat;background-position:bottom;background-size:100% 70%;}}
+</style><div style="position:fixed;right:16px;bottom:64px;font-size:12px;background:rgba(0,0,0,.5);
+padding:2px 8px;border-radius:8px">Illustration (AI-generated)</div>''', unsafe_allow_html=True)
     st.stop()
 
 with st.spinner("Training the model and simulating..."):
