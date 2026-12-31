@@ -355,8 +355,32 @@ with t3:
                 '<small>Outer ring: AI · middle: thermostat · inner: solar timer · yellow half: solar hours (6–18)</small></div>',
                 unsafe_allow_html=True)
 with t4:
-    m1, m2 = st.columns(2)
-    m1.metric("ML prediction error (10 min)", f"{np.mean(np.abs(Xt @ w - yt)):.3f} °C")
-    m2.metric("'No change' guess error", f"{np.mean(np.abs(yt)):.3f} °C")
-    st.table(pd.DataFrame({k: {m: f"{v:g}" for m, v in r[0].items()} for k, r in results.items()}))
+    model_err, naive_err = np.mean(np.abs(Xt @ w - yt)), np.mean(np.abs(yt))
+    rows = ""
+    for key in results[NAMES[0]][0]:
+        vals = [results[n][0][key] for n in NAMES]
+        tag = ""
+        if key == "Grid energy (kWh)" and vals[0] == min(vals):
+            tag = "Lowest"
+        if key == "Solar used (kWh)" and vals[0] == max(vals):
+            tag = "Highest"
+        cells = "".join(f"<td{' class=ai' if i == 0 else ''}>{v:g}"
+                        + (f" <span class='chip'>{tag}</span>" if i == 0 and tag else "") + "</td>"
+                        for i, v in enumerate(vals))
+        rows += f"<tr><td>{key}</td>{cells}</tr>"
+    ratio = naive_err / max(model_err, 1e-9)
+    st.markdown(f'''<style>
+.cards{{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}}
+.cards .tile b{{display:block;font-size:2.2rem}}
+.chip{{font-size:.75rem;padding:2px 9px;border-radius:12px;border:1px solid #2ee6a8;color:#2ee6a8}}
+.res{{width:100%;border-collapse:collapse}}
+.res th,.res td{{padding:10px 12px;border:1px solid rgba(255,255,255,.12);text-align:left}}
+.res th{{background:rgba(255,255,255,.08)}}
+.res .ai{{background:rgba(46,230,168,.13)}}
+</style>
+<div class="cards"><div class="tile" style="border-color:#2ee6a8">ML prediction error (10 min)
+<b style="color:#2ee6a8">{model_err:.3f} °C</b><span class="chip">{ratio:.0f}x smaller error than guessing</span></div>
+<div class="tile">'No change' guess error<b style="color:#ffaaa0">{naive_err:.3f} °C</b></div></div>
+<div style="overflow-x:auto"><table class="res"><tr><th></th><th class="ai">🤖 {NAMES[0]}</th><th>🌡️ {NAMES[1]}</th>
+<th>☀️ {NAMES[2]}</th></tr>{rows}</table></div>''', unsafe_allow_html=True)
     st.caption("All results are simulated, not measured in a real cold room.")
