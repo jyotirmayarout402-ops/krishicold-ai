@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-DT, DAY, HORIZON = 600, 144, 36   # 10 minute step, 6 hour look-ahead
+DT, DAY, HORIZON = 600, 144, 18   # 10 minute step, 3 hour look-ahead
 
 CROPS = {"Tomato (mature green)": (13.0, 15.0), "Potato": (7.0, 10.0), "Onion (dry)": (0.0, 2.0),
          "Cabbage": (0.0, 2.0), "Cauliflower": (0.0, 2.0), "Carrot": (0.0, 2.0),
