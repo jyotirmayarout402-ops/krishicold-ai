@@ -1,4 +1,5 @@
 import math
+import base64
 import altair as alt
 import numpy as np
 import pandas as pd
@@ -121,7 +122,7 @@ def simulate(p, kind, w, days):
 NAMES = ["AI (predictive)", "Thermostat", "Solar timer"]
 COLORS = alt.Scale(domain=NAMES, range=["#2ee6a8", "#ff7a7a", "#ffc94d"])
 
-st.set_page_config(page_title="KrishiCold AI", page_icon="❄️", layout="wide")
+st.set_page_config(page_title="KrishiCold AI", page_icon="❄️", layout="wide", initial_sidebar_state="expanded")
 st.markdown("""<style>
 .stApp{background:radial-gradient(circle at 90% 0%,#3d3a12 0,transparent 35%),linear-gradient(160deg,#061f24,#0b2b22);color:#eefaf6}
 header[data-testid="stHeader"]{background:transparent}
@@ -134,6 +135,12 @@ h1,h2,h3,label,p{color:#eefaf6!important}
 [data-testid="stMetricValue"]{color:#2ee6a8}
 .stButton button{background:#e63946!important;border:none;width:100%}
 .stButton button p{color:#fff!important;font-weight:700}
+.tile{background:linear-gradient(150deg,rgba(255,255,255,.09),rgba(46,230,168,.06));border:1px solid rgba(255,255,255,.13);border-radius:16px;padding:14px;margin-bottom:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.two div,.alert{background:rgba(0,0,0,.28);border-radius:10px;padding:8px 10px;margin-top:8px}
+.two b{display:block;font-size:1.45rem}
+.bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#2ee6a8;margin:8px 0}
+.bar i{background:#ffb627}
 </style><div class="hero"><h1>❄️ KrishiCold AI</h1><p>Solar-aware smart cooling for vegetable cold storage · simulation</p></div>""",
             unsafe_allow_html=True)
 
@@ -208,7 +215,54 @@ def bar_chart(keys):
         color=alt.Color("Controller:N", scale=COLORS, legend=None), tooltip=["Controller", "kWh"]).properties(height=280)
 
 
-t1, t2, t3, t4 = st.tabs(["⚡ Energy", "🌡️ Temperature", "🔁 Compressor", "🤖 ML model and data"])
+ROOM = """<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 300'>
+<ellipse cx='210' cy='262' rx='180' ry='24' fill='#000' opacity='.35'/><circle cx='362' cy='42' r='24' fill='#ffc94d'/>
+<path d='M70 100L130 62H340L290 100Z' fill='#cfe9e4'/><path d='M290 100L340 62V215L290 255Z' fill='#6fa8a0'/>
+<rect x='70' y='100' width='220' height='155' fill='#e8f7f4'/><rect x='92' y='122' width='110' height='133' fill='#12363a'/>
+<g fill='#e63946'><circle cx='112' cy='222' r='11'/><circle cx='136' cy='222' r='11'/><circle cx='124' cy='204' r='11'/></g>
+<g fill='#5cc96b'><circle cx='166' cy='222' r='13'/><circle cx='188' cy='224' r='10'/></g>
+<g stroke='#9a6b3f' stroke-width='7'><path d='M96 237H198M96 178H198'/></g>
+<g fill='#ffc94d'><circle cx='120' cy='164' r='10'/><circle cx='145' cy='164' r='10'/><circle cx='170' cy='164' r='10'/></g>
+<rect x='218' y='132' width='54' height='123' rx='4' fill='#9ccfc7'/><circle cx='228' cy='195' r='4' fill='#12363a'/>
+<path d='M128 88L162 68H298L268 88Z' fill='#1d4f91' stroke='#8fc3ff' stroke-width='2'/>
+<path d='M162 88L196 68M198 88L232 68M232 88L266 68' stroke='#8fc3ff'/></svg>"""
+
+
+def overview():
+    res, room, veg, state = results[NAMES[0]]
+    share = res["Solar used (kWh)"] / res["Total electricity (kWh)"] * 100 if res["Total electricity (kWh)"] else 0
+    left, mid, right = st.columns([1, 1.4, 1.2])
+    left.markdown(f'''<div class="tile"><b>Conditions at end of run</b><div class="two">
+<div>Room<b>{room[-1]:.1f}°C</b></div><div>Vegetable<b>{veg[-1]:.1f}°C</b></div>
+<div>Outside max<b>{p["tmax"]:.0f}°C</b></div><div>Stored<b>{p["mass"]:.0f} kg</b></div></div></div>
+<div class="tile"><b>AI consumption</b><h2>{res["Total electricity (kWh)"]} kWh</h2>
+<div class="bar"><i style="width:{share:.0f}%"></i></div>🟧 Solar {share:.0f}% &nbsp; 🟩 Grid {100 - share:.0f}%</div>''', unsafe_allow_html=True)
+    notes = []
+    if res["Minutes outside safe range"]:
+        notes.append(f"🔴 Unsafe temperature for {res['Minutes outside safe range']} min")
+    else:
+        notes.append("🟢 Room stayed in the safe range")
+    notes.append(f"🟡 Compressor switched {res['Compressor switches']} times (thermostat: {th['Compressor switches']})")
+    left.markdown('<div class="tile"><b>Alerts</b>' + "".join(f'<div class="alert">{n}</div>' for n in notes) + "</div>", unsafe_allow_html=True)
+    img = base64.b64encode(ROOM.encode()).decode()
+    mid.markdown(f'''<div class="tile"><b>Cold room summary</b>
+<img src="data:image/svg+xml;base64,{img}" style="width:100%">
+<h3>{crop}</h3><div class="two"><div>Safe range<b>{p["lo"]:g}–{p["hi"]:g}°C</b></div><div>Solar panel<b>{p["pv"]:g} kW</b></div></div></div>''', unsafe_allow_html=True)
+    use = np.array(state[:DAY]) * p["elec"]
+    sun = np.minimum(use, [solar(p, i) for i in range(DAY)])
+    df = pd.DataFrame({"Hour": np.tile(np.arange(24), 2), "Source": ["Solar"] * 24 + ["Grid"] * 24,
+                       "kWh": np.r_[sun.reshape(24, 6).sum(1), (use - sun).reshape(24, 6).sum(1)] / 6})
+    right.markdown("**AI site power (day 1)**")
+    right.altair_chart(alt.Chart(df).mark_bar().encode(x=alt.X("Hour:O", axis=alt.Axis(values=[0, 6, 12, 18], labelAngle=0)), y="kWh:Q",
+        color=alt.Color("Source:N", scale=alt.Scale(domain=["Solar", "Grid"], range=["#ffb627", "#2ee6a8"]),
+                        legend=alt.Legend(orient="top"))).properties(height=240), width="stretch")
+    right.markdown("**Grid energy comparison**")
+    right.altair_chart(bar_chart(["Grid energy (kWh)"]).properties(height=190), width="stretch")
+
+
+t0, t1, t2, t3, t4 = st.tabs(["🏠 Overview", "⚡ Energy", "🌡️ Temperature", "🔁 Compressor", "🤖 ML model and data"])
+with t0:
+    overview()
 with t1:
     for col, key in zip(st.columns(2), ["Grid energy (kWh)", "Solar used (kWh)"]):
         col.subheader(key)
