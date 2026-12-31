@@ -199,14 +199,25 @@ hours = np.arange(DAY * days) / 6
 
 def temp_chart(idx):
     df = pd.concat([pd.DataFrame({"Hour": hours, "Temp": r[idx], "Controller": n}) for n, r in results.items()])
-    low, high = min(df.Temp.min(), p["lo"]) - 0.5, max(df.Temp.max(), p["hi"]) + 0.5
-    scale = alt.Scale(domain=[float(low), float(high)], zero=False)
-    band = alt.Chart(pd.DataFrame({"a": [p["lo"]], "b": [p["hi"]]})).mark_rect(
-        color="#2ee6a8", opacity=0.12).encode(y=alt.Y("a:Q", scale=scale, title="°C"), y2="b:Q")
-    line = alt.Chart(df).mark_line(strokeWidth=2.5).encode(
-        x="Hour:Q", y=alt.Y("Temp:Q", scale=scale), color=alt.Color("Controller:N", scale=COLORS),
+    low, high = float(min(df.Temp.min(), p["lo"]) - 0.5), float(max(df.Temp.max(), p["hi"]) + 0.5)
+    ys = alt.Scale(domain=[low, high], zero=False)
+    xs = alt.Scale(domain=[0, 24 * days], nice=False)
+    zone = alt.Chart(pd.DataFrame({"a": [p["lo"]], "b": [p["hi"]]})).mark_rect(color="#2ee6a8", opacity=0.10).encode(
+        y=alt.Y("a:Q", scale=ys, title="°C"), y2="b:Q")
+    suns = alt.Chart(pd.DataFrame({"s": [24 * k + 6 for k in range(days)], "e": [24 * k + 18 for k in range(days)]})
+                     ).mark_rect(color="#ffc94d", opacity=0.12).encode(x=alt.X("s:Q", scale=xs, title="Hour"), x2="e:Q")
+    base = alt.Chart(df).encode(x=alt.X("Hour:Q", scale=xs, title="Hour"), y=alt.Y("Temp:Q", scale=ys, title="°C"),
+                                color=alt.Color("Controller:N", scale=COLORS, legend=alt.Legend(orient="top", title=None)))
+    only_ai = alt.datum.Controller == NAMES[0]
+    glow = base.transform_filter(only_ai).mark_line(strokeWidth=10, opacity=0.2)
+    lines = base.mark_line().encode(
+        strokeDash=alt.StrokeDash("Controller:N", scale=alt.Scale(domain=NAMES, range=[[1, 0], [7, 4], [2, 3]]), legend=None),
+        strokeWidth=alt.condition(only_ai, alt.value(3.5), alt.value(1.8)),
         tooltip=["Controller", alt.Tooltip("Hour:Q", format=".1f"), alt.Tooltip("Temp:Q", format=".2f")])
-    return (band + line).properties(height=330).interactive()
+    text = pd.DataFrame({"x": [0.3], "y": [p["lo"]], "t": [f"Safe zone {p['lo']:g}–{p['hi']:g}°C"]})
+    label = alt.Chart(text).mark_text(align="left", dy=-9, color="#9ff5d4", fontSize=12).encode(
+        x=alt.X("x:Q", scale=xs), y=alt.Y("y:Q", scale=ys), text="t:N")
+    return (zone + suns + glow + lines + label).properties(height=340).interactive()
 
 
 def bar_chart(keys):
@@ -273,7 +284,7 @@ with t1:
         col.subheader(key)
         col.altair_chart(bar_chart([key]), width="stretch")
 with t2:
-    st.caption("Green band = safe range. Scroll to zoom, drag to move.")
+    st.caption("Green band = safe range, yellow = solar hours (6–18). Scroll to zoom, drag to move.")
     st.subheader("Room temperature")
     st.altair_chart(temp_chart(1), width="stretch")
     st.subheader("Vegetable temperature")
