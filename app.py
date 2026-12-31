@@ -227,7 +227,7 @@ if not clicked:
               f"url('data:image/jpeg;base64,{pic}')}}")
     cards = "".join(f"<div class='card'><span>{i}</span><div><b>{t}</b><small>{u}</small></div></div>" for i, t, u in
                     [("❄️", "11 vegetables", "Safe temperature ranges"), ("☀️", "3-hour look-ahead", "Solar-aware planning"),
-                     ("⚡", "28% less grid*", "7-day tomato simulation")])
+                     ("⚡", "Grid power compare", "AI vs thermostat vs timer")])
     st.markdown("<style>" + bg + ".head{font-size:clamp(2rem,4.5vw,3.6rem);font-weight:800;line-height:1.12;text-shadow:0 3px 14px #000}"
                 ".row{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}"
                 ".pill{padding:8px 18px;border-radius:30px;background:rgba(4,38,30,.82);border:1px solid #5a9c8a;font-weight:600}"
