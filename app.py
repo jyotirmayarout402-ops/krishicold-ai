@@ -276,6 +276,44 @@ def overview():
     right.altair_chart(bar_chart(["Grid energy (kWh)"]).properties(height=190), width="stretch")
 
 
+def compressor_clock():
+    colors = ["#2ee6a8", "#ff7a7a", "#ffc94d"]
+
+    def pt(rad, h, cx=250, cy=250):
+        a = math.radians(h * 15 - 90)
+        return f"{cx + rad * math.cos(a):.1f} {cy + rad * math.sin(a):.1f}"
+
+    def arc(rad, a, b, color, width, cx=250, cy=250):
+        b = min(b, a + 23.99)
+        return (f"<path d='M{pt(rad, a, cx, cy)}A{rad} {rad} 0 {int(b - a > 12)} 1 {pt(rad, b, cx, cy)}' "
+                f"fill='none' stroke='{color}' stroke-width='{width}' stroke-linecap='round'/>")
+
+    g = f"<path d='M250 250L{pt(215, 6)}A215 215 0 0 1 {pt(215, 18)}Z' fill='#ffc94d' opacity='.13'/>"
+    g += "".join(f"<text x='{pt(232, h).split()[0]}' y='{float(pt(232, h).split()[1]) + 5}' text-anchor='middle'>{h}h</text>"
+                 for h in range(0, 24, 3))
+    for k, (name, rad) in enumerate(zip(NAMES, [190, 150, 110])):
+        state = results[name][3][:DAY]
+        g += f"<circle cx='250' cy='250' r='{rad}' fill='none' stroke='#fff' stroke-opacity='.08' stroke-width='24'/>"
+        start = None
+        for i, on in enumerate(state + [0]):
+            if on and start is None:
+                start = i
+            elif not on and start is not None:
+                g += arc(rad, start / 6 + 0.1, max(i / 6 - 0.1, start / 6 + 0.11), colors[k], 15)
+                start = None
+        hrs, y = sum(state) / 6, 100 + k * 150
+        g += f"<circle cx='580' cy='{y}' r='52' fill='none' stroke='#fff' stroke-opacity='.1' stroke-width='11'/>"
+        if hrs:
+            g += arc(52, 0, hrs, colors[k], 11, 580, y)
+        g += (f"<text x='580' y='{y + 8}' text-anchor='middle' style='font-size:24px;font-weight:700'>{hrs:.1f}h</text>"
+              f"<text x='660' y='{y - 2}' style='font-size:18px;fill:{colors[k]}'>{name}</text>"
+              f"<text x='660' y='{y + 22}'>ON in 24 h</text>")
+    g += ("<text x='250' y='248' text-anchor='middle' style='font-size:28px;font-weight:700'>24h</text>"
+          "<text x='250' y='270' text-anchor='middle'>day 1</text>")
+    return ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 860 500'>"
+            "<style>text{font:14px sans-serif;fill:#eefaf6}</style>" + g + "</svg>")
+
+
 t0, t1, t2, t3, t4 = st.tabs(["🏠 Overview", "⚡ Energy", "🌡️ Temperature", "🔁 Compressor", "🤖 ML model and data"])
 with t0:
     overview()
@@ -291,13 +329,10 @@ with t2:
     st.altair_chart(temp_chart(2), width="stretch")
 with t3:
     st.subheader("When the compressor was ON (day 1)")
-    on = pd.DataFrame([{"Controller": n, "Start": i / 6, "End": (i + 1) / 6}
-                       for n, r in results.items() for i, v in enumerate(r[3][:DAY]) if v])
-    st.altair_chart(alt.Chart(on).mark_bar(height=34).encode(
-        x=alt.X("Start:Q", title="Hour", scale=alt.Scale(domain=[0, 24])), x2="End:Q",
-        y=alt.Y("Controller:N", title=None, sort=NAMES),
-        color=alt.Color("Controller:N", scale=COLORS, legend=None)).properties(height=220),
-        width="stretch")
+    clock = base64.b64encode(compressor_clock().encode()).decode()
+    st.markdown(f'<div class="tile"><img src="data:image/svg+xml;base64,{clock}" style="width:100%">'
+                '<small>Outer ring: AI · middle: thermostat · inner: solar timer · yellow half: solar hours (6–18)</small></div>',
+                unsafe_allow_html=True)
 with t4:
     m1, m2 = st.columns(2)
     m1.metric("ML prediction error (10 min)", f"{np.mean(np.abs(Xt @ w - yt)):.3f} °C")
