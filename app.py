@@ -123,6 +123,46 @@ def simulate(p, kind, w, days):
     return summary, room, veg, state
 
 
+def scene():
+    def panels(x, y, w, h, skew, n):
+        out = ""
+        for i in range(n):
+            px = x + i * (w + 8)
+            out += (f"<path d='M{px + skew} {y}h{w}l{-skew} {h}h{-w}z' fill='url(#pv)' stroke='#cfe8ff' stroke-width='3'/>"
+                    f"<path d='M{px + skew / 2} {y + h / 2}h{w}M{px + skew + w / 3} {y}l{-skew} {h}M{px + skew + 2 * w / 3} {y}l{-skew} {h}' "
+                    "stroke='#9fcaff' stroke-width='1.5' fill='none'/>")
+        return out
+
+    g = ("<defs><linearGradient id='sky' x1='0' y1='0' x2='0' y2='1'><stop offset='0' stop-color='#063a40'/>"
+         "<stop offset='.6' stop-color='#2f8f7a'/><stop offset='1' stop-color='#ffd27a'/></linearGradient>"
+         "<linearGradient id='pv' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#3f86d9'/>"
+         "<stop offset='1' stop-color='#0d2b57'/></linearGradient></defs>"
+         "<rect width='1600' height='900' fill='url(#sky)'/>"
+         "<circle cx='1400' cy='250' r='120' fill='#fff3b0' opacity='.25'/><circle cx='1400' cy='250' r='62' fill='#ffe27a'/>"
+         "<path d='M0 560Q260 420 560 540T1100 520T1600 500V900H0Z' fill='#1f7a4d'/>"
+         "<path d='M0 640Q400 560 800 640T1600 610V900H0Z' fill='#145c38'/>")
+    for x, y in [(70, 560), (150, 590), (1500, 555), (1420, 590), (610, 560)]:
+        g += f"<rect x='{x - 7}' y='{y}' width='14' height='70' fill='#6b4a2b'/><circle cx='{x}' cy='{y - 15}' r='48' fill='#2fa35c'/>"
+    g += ("<ellipse cx='1080' cy='770' rx='390' ry='36' fill='#000' opacity='.3'/>"
+          "<path d='M760 540H1250V765H760Z' fill='#eef8f5'/><path d='M1250 540L1400 480V705L1250 765Z' fill='#9cc9bd'/>"
+          "<path d='M730 545L890 400H1290L1250 545Z' fill='#d5ebe5'/><path d='M1250 545L1290 400L1430 490L1400 505Z' fill='#6fa99b'/>")
+    g += panels(780, 422, 100, 108, 66, 4)
+    for x in (800, 920):
+        g += f"<rect x='{x}' y='590' width='100' height='175' fill='#0f3d40'/>"
+        for y, c in [(640, '#ff5a4f'), (695, '#8be05a'), (750, '#ffb627')]:
+            g += f"<path d='M{x} {y + 12}h100' stroke='#b98a58' stroke-width='6'/>"
+            g += "".join(f"<circle cx='{x + 20 + k * 30}' cy='{y}' r='13' fill='{c}'/>" for k in range(3))
+    g += ("<rect x='1065' y='610' width='90' height='155' rx='6' fill='#8fc4ba'/><circle cx='1080' cy='692' r='6' fill='#0f3d40'/>"
+          "<text x='1205' y='660' font-size='64' text-anchor='middle' fill='#2a8fd6'>❄</text>")
+    for row in range(2):
+        g += panels(40 + row * 30, 665 + row * 85, 125, 58, 40, 4)
+    for i in range(46):
+        x = i * 36
+        g += f"<circle cx='{x}' cy='{862 + (i % 3) * 8}' r='22' fill='{['#3fbf63', '#2e9e50', '#57d173'][i % 3]}'/>"
+    return ("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 900' preserveAspectRatio='xMidYMax slice'>"
+            + g + "</svg>")
+
+
 # ---------------- Dashboard ----------------
 NAMES = ["AI (predictive)", "Thermostat", "Solar timer"]
 COLORS = alt.Scale(domain=NAMES, range=["#2ee6a8", "#ff7a7a", "#ffc94d"])
@@ -178,17 +218,19 @@ if p["hi"] - p["lo"] < 1.5 or p["tmin"] > p["tmax"]:
     st.stop()
 
 if not clicked:
-    st.info("👈 Set the inputs and press Run simulation.")
-    if os.path.exists("hero.jpg"):
-        with open("hero.jpg", "rb") as f:
-            pic = base64.b64encode(f.read()).decode()
-        css = ("[data-testid=stMain]{background-color:#09251f;background-repeat:no-repeat;background-position:top,bottom;"
-               "background-size:100% 100%,100% 66%;background-image:"
-               "linear-gradient(to bottom,#09251f 34%,rgba(9,37,31,0) 62%),"
-               f"url('data:image/jpeg;base64,{pic}')}}")
-        note = ("<div style='position:fixed;left:50%;bottom:10px;transform:translateX(-50%);font-size:12px;"
-                "background:rgba(0,0,0,.55);padding:2px 10px;border-radius:8px'>Illustration (AI-generated)</div>")
-        st.markdown(f"<style>{css}</style>{note}", unsafe_allow_html=True)
+    if os.path.exists("house.jpg"):
+        with open("house.jpg", "rb") as f:
+            pic, label = "data:image/jpeg;base64," + base64.b64encode(f.read()).decode(), "Illustration (AI-generated)"
+    else:
+        pic, label = "data:image/svg+xml;base64," + base64.b64encode(scene().encode()).decode(), ""
+    st.markdown(f"<style>[data-testid=stMain]{{background:url('{pic}') center bottom/cover no-repeat}}"
+                ".head{font-size:clamp(2rem,4.5vw,3.6rem);font-weight:800;line-height:1.1;text-shadow:0 3px 14px #000}"
+                ".pill{display:inline-block;margin:14px 10px 0 0;padding:8px 18px;border-radius:30px;"
+                "background:rgba(4,38,30,.82);border:1px solid #2ee6a8;font-weight:600}</style>"
+                "<div class='head'>Smarter Cooling.<br><span style='color:#7dffc4'>Healthier Harvests.</span></div>"
+                "<span class='pill'>☀️ Solar powered</span><span class='pill'>🤖 AI optimized</span>"
+                "<span class='pill'>👈 Set inputs, then Run simulation</span>"
+                f"<div style='position:fixed;right:16px;bottom:56px;font-size:12px'>{label}</div>", unsafe_allow_html=True)
     st.stop()
 
 with st.spinner("Training the model and simulating..."):
