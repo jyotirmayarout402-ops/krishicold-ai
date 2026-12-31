@@ -218,19 +218,27 @@ if p["hi"] - p["lo"] < 1.5 or p["tmin"] > p["tmax"]:
     st.stop()
 
 if not clicked:
-    if os.path.exists("house.jpg"):
-        with open("house.jpg", "rb") as f:
-            pic, label = "data:image/jpeg;base64," + base64.b64encode(f.read()).decode(), "Illustration (AI-generated)"
-    else:
-        pic, label = "data:image/svg+xml;base64," + base64.b64encode(scene().encode()).decode(), ""
-    st.markdown(f"<style>[data-testid=stMain]{{background:url('{pic}') center bottom/cover no-repeat}}"
-                ".head{font-size:clamp(2rem,4.5vw,3.6rem);font-weight:800;line-height:1.1;text-shadow:0 3px 14px #000}"
-                ".pill{display:inline-block;margin:14px 10px 0 0;padding:8px 18px;border-radius:30px;"
-                "background:rgba(4,38,30,.82);border:1px solid #2ee6a8;font-weight:600}</style>"
-                "<div class='head'>Smarter Cooling.<br><span style='color:#7dffc4'>Healthier Harvests.</span></div>"
-                "<span class='pill'>☀️ Solar powered</span><span class='pill'>🤖 AI optimized</span>"
-                "<span class='pill'>👈 Set inputs, then Run simulation</span>"
-                f"<div style='position:fixed;right:16px;bottom:56px;font-size:12px'>{label}</div>", unsafe_allow_html=True)
+    bg = ""
+    if os.path.exists("hero.jpg"):
+        with open("hero.jpg", "rb") as f:
+            pic = base64.b64encode(f.read()).decode()
+        bg = ("[data-testid=stMain]{background-color:#09251f;background-repeat:no-repeat;background-position:top,bottom;"
+              "background-size:100% 100%,100% 68%;background-image:linear-gradient(to bottom,#09251f 32%,rgba(9,37,31,0) 66%),"
+              f"url('data:image/jpeg;base64,{pic}')}}")
+    cards = "".join(f"<div class='card'><span>{i}</span><div><b>{t}</b><small>{u}</small></div></div>" for i, t, u in
+                    [("❄️", "11 vegetables", "Safe temperature ranges"), ("☀️", "3-hour look-ahead", "Solar-aware planning"),
+                     ("⚡", "28% less grid*", "7-day tomato simulation")])
+    st.markdown("<style>" + bg + ".head{font-size:clamp(2rem,4.5vw,3.6rem);font-weight:800;line-height:1.12;text-shadow:0 3px 14px #000}"
+                ".row{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}"
+                ".pill{padding:8px 18px;border-radius:30px;background:rgba(4,38,30,.82);border:1px solid #5a9c8a;font-weight:600}"
+                ".card{display:flex;gap:12px;align-items:center;padding:10px 18px;border-radius:12px;background:rgba(4,38,30,.82);"
+                "border:1px solid #5a9c8a;font-size:1.6rem}.card b,.card small{display:block;font-size:1rem}</style>"
+                "<div class='head'>Smarter Cooling.<br>Healthier Harvests.</div>"
+                "<div class='row'><span class='pill'>☀️ Solar powered</span><span class='pill'>🤖 AI optimized</span>"
+                "<span class='pill'>👈 Set inputs, then Run simulation</span></div>"
+                f"<div class='row'>{cards}</div>"
+                "<div style='position:fixed;right:16px;bottom:56px;font-size:12px;background:rgba(0,0,0,.6);padding:2px 8px;"
+                "border-radius:8px'>*Simulated, default inputs · Illustration AI-generated</div>", unsafe_allow_html=True)
     st.stop()
 
 with st.spinner("Training the model and simulating..."):
