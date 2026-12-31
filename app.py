@@ -182,12 +182,13 @@ if not clicked:
     if os.path.exists("hero.jpg"):
         with open("hero.jpg", "rb") as f:
             pic = base64.b64encode(f.read()).decode()
-        st.markdown(f'''<style>
-[data-testid="stMain"]{{
-background-image:linear-gradient(to bottom,#09251f 0%,rgba(9,37,31,0) 40%),url("data:image/jpeg;base64,{pic}");
-background-repeat:no-repeat;background-position:bottom;background-size:100% 70%;}}
-</style><div style="position:fixed;right:16px;bottom:64px;font-size:12px;background:rgba(0,0,0,.5);
-padding:2px 8px;border-radius:8px">Illustration (AI-generated)</div>''', unsafe_allow_html=True)
+        css = ("[data-testid=stMain]{background-color:#09251f;background-repeat:no-repeat;background-position:top,bottom;"
+               "background-size:100% 100%,100% 66%;background-image:"
+               "linear-gradient(to bottom,#09251f 34%,rgba(9,37,31,0) 62%),"
+               f"url('data:image/jpeg;base64,{pic}')}}")
+        note = ("<div style='position:fixed;left:50%;bottom:10px;transform:translateX(-50%);font-size:12px;"
+                "background:rgba(0,0,0,.55);padding:2px 10px;border-radius:8px'>Illustration (AI-generated)</div>")
+        st.markdown(f"<style>{css}</style>{note}", unsafe_allow_html=True)
     st.stop()
 
 with st.spinner("Training the model and simulating..."):
